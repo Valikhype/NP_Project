@@ -69,6 +69,8 @@ class Reactor:
         self.wake_r.setblocking(False)
         self.wake_w.setblocking(False)
         self.sel.register(self.wake_r, selectors.EVENT_READ, data=self._on_wakeup)
+        self.address = self.srv.getsockname()
+        self._running = True
 
     def _on_wakeup(self, sock: socket.socket, events: int):
         try:
@@ -215,7 +217,7 @@ class Reactor:
 
     def run(self):
         try:
-            while True:
+            while self._running:
                 for key, events in self.sel.select(timeout=1.0):
                     key.data(key.fileobj, events)
                 self._check_timeouts()    
@@ -223,9 +225,16 @@ class Reactor:
             pass
         finally:
             self.close()
+    def stop(self):
+        self._running = False
+        try:
+            self.wake_w.send(b"x")
+        except OSError:
+            pass            
+           
 
-if __name__ == "__main__":
-    Reactor("127.0.0.1", 9000, ThreadPoolExecutor(4), ProcessPoolExecutor(2)).run()
+
+
     
 
 
